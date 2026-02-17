@@ -3,25 +3,32 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #050a12;
+  --foreground: #f8fafc;
+  --navy-deep: #050a12;
+  --accent-gold: #fbbf24;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
 }
 
 body {
+  background-color: var(--background);
   color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background-image: radial-gradient(circle at 50% 30%, #1e293b 0%, #050a12 70%);
+  background-attachment: fixed;
+  min-height: 100vh;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
+@layer components {
+  .glass-card {
+    @apply bg-white/5 backdrop-blur-xl border border-white/10 rounded-[2rem] shadow-2xl;
+  }
+
+  .glow-text {
+    @apply bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent;
+  }
+
+  .btn-primary {
+    @apply bg-[#fbbf24] text-black font-bold py-4 px-8 rounded-2xl transition-all duration-300;
   }
 }
