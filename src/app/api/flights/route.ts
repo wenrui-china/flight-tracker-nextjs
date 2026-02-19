@@ -1,47 +1,95 @@
 import { NextResponse } from 'next/server';
 
-const MOCK_FLIGHTS = [
-    {
-        flightNumber: "CX888",
-        status: "飞行中",
-        origin: { code: "HKG", name: "香港国际机场", time: "22:15", timezone: "HKT (GMT+8)" },
-        destination: { code: "YVR", name: "温哥华国际机场", time: "18:25", timezone: "PST (GMT-8)" },
-        aircraft: "Boeing 777-300ER"
-    },
-    {
-        flightNumber: "UA123",
-        status: "已登机",
-        origin: { code: "SFO", name: "旧金山国际机场", time: "10:30", timezone: "PST (GMT-8)" },
-        destination: { code: "NRT", name: "成田国际机场", time: "14:45", timezone: "JST (GMT+9)" },
-        aircraft: "Boeing 787-9 Dreamliner"
-    },
-    {
-        flightNumber: "CA981",
-        status: "准点",
-        origin: { code: "PEK", name: "北京首都国际机场", time: "13:00", timezone: "CST (GMT+8)" },
-        destination: { code: "JFK", name: "肯尼迪国际机场", time: "14:20", timezone: "EST (GMT-5)" },
-        aircraft: "Boeing 747-8"
-    },
-    {
-        flightNumber: "SQ833",
-        status: "已降落",
-        origin: { code: "PVG", name: "上海浦东国际机场", time: "16:50", timezone: "CST (GMT+8)" },
-        destination: { code: "SIN", name: "樟宜国际机场", time: "22:20", timezone: "SGT (GMT+8)" },
-        aircraft: "Airbus A350-900"
-    }
-];
+const API_KEY = process.env.AVIATIONSTACK_API_KEY;
+const BASE_URL = 'https://api.aviationstack.com/v1';
+
+const STATUS_MAP: Record<string, string> = {
+    'scheduled': '计划中',
+    'active': '飞行中',
+    'landed': '已降落',
+    'cancelled': '已取消',
+    'incident': '故障',
+    'diverted': '备降'
+};
+
+interface FlightDataItem {
+    flight: {
+        iata?: string;
+        icao?: string;
+        number: string;
+    };
+    flight_status: string;
+    departure: {
+        iata?: string;
+        icao?: string;
+        airport: string;
+        scheduled: string;
+        timezone: string;
+    };
+    arrival: {
+        iata?: string;
+        icao?: string;
+        airport: string;
+        scheduled: string;
+        timezone: string;
+    };
+    aircraft?: {
+        registration?: string;
+    };
+}
+
+function mapFlightData(item: FlightDataItem) {
+    return {
+        flightNumber: item.flight.iata || item.flight.icao || `FL${item.flight.number}`,
+        status: STATUS_MAP[item.flight_status] || item.flight_status,
+        origin: {
+            code: item.departure.iata || item.departure.icao,
+            name: item.departure.airport,
+            time: new Date(item.departure.scheduled).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            timezone: item.departure.timezone,
+            rawTime: item.departure.scheduled
+        },
+        destination: {
+            code: item.arrival.iata || item.arrival.icao,
+            name: item.arrival.airport,
+            time: new Date(item.arrival.scheduled).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            timezone: item.arrival.timezone,
+            rawTime: item.arrival.scheduled
+        },
+        aircraft: item.aircraft?.registration || '未知机型'
+    };
+}
 
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const flightNumber = searchParams.get('flightNumber')?.trim().toUpperCase();
 
-    if (!flightNumber) {
-        return NextResponse.json(MOCK_FLIGHTS);
+    if (!API_KEY) {
+        return NextResponse.json({ error: 'API key not configured' }, { status: 500 });
     }
 
-    const filtered = MOCK_FLIGHTS.filter(f =>
-        f.flightNumber.includes(flightNumber)
-    );
+    try {
+        let url = `${BASE_URL}/flights?access_key=${API_KEY}`;
 
-    return NextResponse.json(filtered);
+        if (flightNumber) {
+            // Aviationstack allows filtering by flight_iata or flight_icao
+            // We'll try flight_iata for common searches
+            url += `&flight_iata=${flightNumber}`;
+        } else {
+            url += `&limit=10`;
+        }
+
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (!data || !data.data) {
+            return NextResponse.json([]);
+        }
+
+        const mappedFlights = data.data.map(mapFlightData);
+        return NextResponse.json(mappedFlights);
+    } catch (error) {
+        console.error('Failed to fetch flights:', error);
+        return NextResponse.json({ error: 'Failed to fetch flight data' }, { status: 500 });
+    }
 }

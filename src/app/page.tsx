@@ -45,7 +45,14 @@ export default function Home() {
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-20 flex flex-col items-center gap-16">
-      <header className="text-center">
+      <header className="text-center flex flex-col items-center gap-4">
+        <div className="relative w-24 h-24 mb-2 animate-in fade-in zoom-in duration-1000">
+          <img
+            src="/logo.png"
+            alt="SkyTrace Logo"
+            className="w-full h-full object-contain drop-shadow-[0_0_15px_rgba(251,191,36,0.5)]"
+          />
+        </div>
         <h1 className="text-7xl font-black glow-text tracking-tighter mb-4">
           SkyTrace
         </h1>
